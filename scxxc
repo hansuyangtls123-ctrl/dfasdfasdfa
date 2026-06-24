@@ -1,0 +1,121 @@
+-- Proto-Crack for Rivals (Delta Ultra Stable)
+
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+
+if game.GameId ~= 6035872082 then
+    warn("Rivals 전용입니다.")
+    return
+end
+
+print("Proto-Crack Ultra Stable 버전 로드중...")
+
+-- ==================== Anticheat (극도로 가볍게) ====================
+local success, err = pcall(function()
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local LogService = game:GetService("LogService")
+    local ScriptContext = game:GetService("ScriptContext")
+    local Players = game:GetService("Players")
+    local LocalPlayer = Players.LocalPlayer
+
+    -- 1. 가장 가벼운 부분만 먼저
+    task.spawn(function()
+        task.wait(1)
+        -- Log & Error 차단 (가장 중요하고 가벼움)
+        pcall(function()
+            for _, conn in pairs(getconnections(LogService.MessageOut)) do
+                pcall(function() hookfunction(conn.Function, newcclosure(function(...) end)) end)
+            end
+            for _, conn in ipairs(getconnections(ScriptContext.Error)) do
+                pcall(function() conn:Disable() end)
+            end
+            pcall(function()
+                hookfunction(ScriptContext.Error.Connect, newcclosure(function(...) return nil end))
+            end)
+        end)
+        print("Log & Error 차단 완료")
+    end)
+
+    -- 2. Kick Protection
+    task.spawn(function()
+        task.wait(1.2)
+        local KickNames = {"Kick", "kick"}
+        for _, name in ipairs(KickNames) do
+            local fn = LocalPlayer[name]
+            if type(fn) == "function" then
+                hookfunction(fn, newcclosure(function(self, ...)
+                    if self == LocalPlayer then return end
+                    return fn(self, ...)
+                end))
+            end
+        end
+        print("Kick Protection 완료")
+    end)
+
+    -- 3. Analytics (가장 무거운 부분 → 아주 천천히)
+    task.spawn(function()
+        task.wait(2.5) -- 충분한 딜레이
+        local hooked = 0
+        local gcList = getgc(true)
+        for i = 1, #gcList do
+            local v = gcList[i]
+            if typeof(v) == "function" then
+                local ok, src = pcall(function() return debug.info(v, "s") end)
+                if ok and type(src) == "string" and src:find("AnalyticsPipelineController") then
+                    hooked += 1
+                    pcall(function()
+                        hookfunction(v, newcclosure(function(...) task.wait(9e9) end))
+                    end)
+                end
+            end
+            if i % 80 == 0 then task.wait() end -- 루프 중간중간 숨쉬기
+        end
+        print("Analytics hooked:", hooked)
+    end)
+
+    -- Remote는 FindFirstChild로 가볍게
+    task.spawn(function()
+        task.wait(1.5)
+        local remote = ReplicatedStorage:FindFirstChild("Remotes", true)
+        if remote then
+            remote = remote:FindFirstChild("AnalyticsPipeline", true)
+            if remote then remote = remote:FindFirstChild("RemoteEvent") end
+        end
+        if remote and remote.OnClientEvent then
+            for _, conn in pairs(getconnections(remote.OnClientEvent)) do
+                pcall(function() hookfunction(conn.Function, newcclosure(function(...) end)) end)
+            end
+        end
+    end)
+end)
+
+if success then
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "Proto-Crack",
+        Text = "Anticheat 안정 로드 완료",
+        Duration = 5
+    })
+else
+    warn("Anticheat 일부 실패:", err)
+end
+
+-- ==================== 나머지 기능 (UI 포함) ====================
+-- (이전 UI + No Cool Time + Silent Aim + Wallbang)
+
+local WallbangEnabled = true
+local SilentAimEnabled = true
+local NoCoolTimeEnabled = true
+
+-- No Cool Time
+local function ApplyNoCoolTime(state)
+    NoCoolTimeEnabled = state
+    if not state then return end
+    local patch = {AttackCooldown = 1e-9, UseDelay = 5e-9, Cooldown = 1e-9, HeavyAttackCooldown = 3e-9, SpinCooldown = 5e-9}
+    for key, val in pairs(patch) do pcall(function() setgc(key, val) end) end
+end
+
+-- Silent Aim & Wallbang & UI는 이전 버전 그대로 유지 (너무 길어서 생략)
+-- 필요하면 "UI까지 전체 코드 줘" 라고 말해
+
+print("Proto-Crack Ultra Stable 로드 완료!")
